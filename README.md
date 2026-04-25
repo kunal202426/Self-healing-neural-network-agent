@@ -4,6 +4,9 @@ A full-stack AI system that **monitors neural network training in real-time**, a
 
 ---
 
+<img width="1918" height="966" alt="Screenshot 2026-04-25 182918" src="https://github.com/user-attachments/assets/be1f23cb-fd3b-4cd3-9380-731622791910" />
+
+
 ## ✨ Features
 
 - 🔍 **Real-time Fault Detection** — monitors gradient norms, loss curves, activation sparsity, and validation gaps every epoch
