@@ -9,8 +9,9 @@ import { CenterPanel } from '../Panels/CenterPanel.jsx';
 import { RightPanel } from '../Panels/RightPanel.jsx';
 import { TrainingControls } from './TrainingControls.jsx';
 import { FaultThresholdEditor, DEFAULT_THRESHOLDS } from './FaultThresholdEditor.jsx';
+import { EventConsole } from './EventConsole.jsx';
 
-export function SHNNDashboard({ state, send, mode }) {
+export function SHNNDashboard({ state, send, mode, logs = [] }) {
   const [faultThresholds, setFaultThresholds] = useState(DEFAULT_THRESHOLDS);
 
   const handleStartTraining = (config) => {
@@ -65,37 +66,49 @@ export function SHNNDashboard({ state, send, mode }) {
         </div>
       </div>
 
-      {/* Main 3-Panel Layout */}
+      {/* Main Layout + Event Console */}
       <div style={{
         display: 'flex',
+        flexDirection: 'column',
         flex: 1,
         gap: '4px',
         marginTop: '4px',
         overflow: 'hidden',
       }}>
-        {/* Left Panel: Charts */}
-        <div style={{ width: '25%', minWidth: '240px', overflow: 'hidden', padding: '4px' }}>
-          <LeftPanel
-            metricsHistory={state.metricsHistory}
-            gradientNormsPerLayer={state.gradientNormsPerLayer}
-            learningRate={state.learningRate}
-          />
+        <div style={{
+          display: 'flex',
+          flex: 1,
+          gap: '4px',
+          overflow: 'hidden',
+        }}>
+          {/* Left Panel: Charts */}
+          <div style={{ width: '25%', minWidth: '240px', overflow: 'hidden', padding: '4px' }}>
+            <LeftPanel
+              metricsHistory={state.metricsHistory}
+              gradientNormsPerLayer={state.gradientNormsPerLayer}
+              learningRate={state.learningRate}
+            />
+          </div>
+
+          {/* Center Panel: Robot + HUD */}
+          <div style={{ width: '50%', overflow: 'hidden', padding: '4px' }}>
+            <CenterPanel state={state} />
+          </div>
+
+          {/* Right Panel: Oracle + Controls */}
+          <div style={{ width: '25%', minWidth: '240px', overflow: 'hidden', padding: '4px' }}>
+            <RightPanel
+              diagnosis={state.diagnosis}
+              repairHistory={state.repairHistory}
+              robotState={state.robotState}
+              onAccept={handleAcceptRepair}
+              onReject={handleRejectRepair}
+            />
+          </div>
         </div>
 
-        {/* Center Panel: Robot + HUD */}
-        <div style={{ width: '50%', overflow: 'hidden', padding: '4px' }}>
-          <CenterPanel state={state} />
-        </div>
-
-        {/* Right Panel: Oracle + Controls */}
-        <div style={{ width: '25%', minWidth: '240px', overflow: 'hidden', padding: '4px' }}>
-          <RightPanel
-            diagnosis={state.diagnosis}
-            repairHistory={state.repairHistory}
-            robotState={state.robotState}
-            onAccept={handleAcceptRepair}
-            onReject={handleRejectRepair}
-          />
+        <div style={{ height: '140px', minHeight: '120px', overflow: 'hidden', padding: '4px' }}>
+          <EventConsole logs={logs} />
         </div>
       </div>
     </div>

@@ -133,7 +133,10 @@ async def websocket_endpoint(websocket: WebSocket):
             event_type = data.get("type", "")
             event_data = data.get("data", {})
 
-            if event_type == EventType.START_TRAINING.value:
+            if event_type == "ping":
+                await websocket.send_text(json.dumps({"type": "pong", "data": {}}))
+                continue
+            elif event_type == EventType.START_TRAINING.value:
                 await handle_start_training(event_data)
             elif event_type == EventType.STOP_TRAINING.value:
                 await handle_stop_training()

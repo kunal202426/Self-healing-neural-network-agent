@@ -221,7 +221,7 @@ export function useSimulation(dispatch) {
     const tick = () => {
       if (stateRef.current === 'idle') return;
       if (stateRef.current === 'fault_paused' || stateRef.current === 'healing') {
-        timerRef.current = setTimeout(tick, 500);
+        timerRef.current = setTimeout(tick, 250);
         return;
       }
 
@@ -269,10 +269,10 @@ export function useSimulation(dispatch) {
       }
 
       epochRef.current = epoch + 1;
-      timerRef.current = setTimeout(tick, 800);
+      timerRef.current = setTimeout(tick, 350);
     };
 
-    timerRef.current = setTimeout(tick, 500);
+    timerRef.current = setTimeout(tick, 200);
   }, [dispatch, generateMetrics]);
 
   const acceptRepair = useCallback(() => {
@@ -302,9 +302,9 @@ export function useSimulation(dispatch) {
           metricsRef.current.gradNorm = 0.4;
           metricsRef.current.lr = configRef.current.lr || 0.001;
           stateRef.current = 'running';
-        }, 2000);
+        }, 1000);
       }
-    }, 150);
+    }, 80);
   }, [dispatch]);
 
   const rejectRepair = useCallback(() => {
@@ -313,7 +313,7 @@ export function useSimulation(dispatch) {
     setTimeout(() => {
       dispatch({ type: 'STATE_CHANGE', payload: { state: 'monitoring' } });
       stateRef.current = 'running';
-    }, 3000);
+    }, 1500);
   }, [dispatch]);
 
   const stopSimulation = useCallback(() => {
