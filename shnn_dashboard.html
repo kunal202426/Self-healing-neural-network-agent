@@ -1,0 +1,1808 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SHNN — Self-Healing Neural Network Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+/* ══════════════════════════════════════════════════════════
+   SHNN DESIGN SYSTEM — CSS VARIABLES & BASE
+   ══════════════════════════════════════════════════════════ */
+:root {
+  --bg-deep:       #0f172a;
+  --bg-panel:      #1e293b;
+  --border-cyan:   #38bdf8;
+  --healthy:       #22c55e;
+  --warning:       #f97316;
+  --fault-red:     #ef4444;
+  --healing:       #f97316;
+  --healed:        #22c55e;
+  --llm-accent:    #a855f7;
+  --text-primary:  #f1f5f9;
+  --text-dim:      #94a3b8;
+  --text-dark:     #475569;
+  --cyan-light:    #7dd3fc;
+  --cyan-glow:     #bae6fd;
+  --blue-primary:  #2563eb;
+  --blue-deep:     #1e3a8a;
+  --blue-shadow:   #1e40af;
+  --spark-yellow:  #fbbf24;
+  --crack-black:   #000000;
+  --dead-grey:     #64748b;
+  --static-a:      #94a3b8;
+  --static-b:      #475569;
+
+  /* Runtime hooks */
+  --health-pct:       87;
+  --repair-progress:  0;
+  --data-flow-speed:  1.8s;
+  --gradient-norm:    0.45;
+  --lr-value:         0.001;
+  --loss-delta:       -0.003;
+  --beam-dur:         3s;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  background: var(--bg-deep);
+  font-family: 'Press Start 2P', monospace;
+  color: var(--text-primary);
+  overflow: hidden;
+  height: 100vh;
+  width: 100vw;
+}
+
+/* ── CRT Scanline Overlay ── */
+body::before {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent,
+    transparent 1px,
+    rgba(0,0,0,0.05) 1px,
+    rgba(0,0,0,0.05) 2px
+  );
+  pointer-events: none;
+  z-index: 9999;
+}
+
+/* ── Pixel Grid Overlay ── */
+body::after {
+  content: '';
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background-image:
+    linear-gradient(rgba(56,189,248,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56,189,248,0.04) 1px, transparent 1px);
+  background-size: 8px 8px;
+  pointer-events: none;
+  z-index: 9998;
+}
+
+/* ══════════════════════════════════════════════════════════
+   LAYOUT — 3-PANEL DASHBOARD
+   ══════════════════════════════════════════════════════════ */
+.dashboard {
+  display: grid;
+  grid-template-columns: 25% 50% 25%;
+  height: 100vh;
+  gap: 0;
+}
+
+.panel {
+  background: var(--bg-panel);
+  border: 2px solid var(--border-cyan);
+  padding: 8px;
+  overflow-y: auto;
+  position: relative;
+}
+
+.panel::-webkit-scrollbar { width: 4px; }
+.panel::-webkit-scrollbar-track { background: var(--bg-deep); }
+.panel::-webkit-scrollbar-thumb { background: var(--border-cyan); }
+
+.panel-title {
+  font-size: 8px;
+  color: var(--border-cyan);
+  text-align: center;
+  padding: 4px 0 8px;
+  letter-spacing: 2px;
+  border-bottom: 1px solid var(--border-cyan);
+  margin-bottom: 8px;
+}
+
+/* ══════════════════════════════════════════════════════════
+   LEFT PANEL — CHARTS
+   ══════════════════════════════════════════════════════════ */
+.chart-container {
+  background: var(--bg-deep);
+  border: 1px solid var(--border-cyan);
+  padding: 6px;
+  margin-bottom: 8px;
+}
+
+.chart-label {
+  font-size: 6px;
+  color: var(--text-dim);
+  margin-bottom: 4px;
+  letter-spacing: 1px;
+}
+
+canvas.pixel-chart {
+  width: 100%;
+  height: 100px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+/* Gradient Bars */
+.gradient-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 60px;
+  padding: 4px 0;
+}
+
+.grad-bar {
+  flex: 1;
+  min-width: 6px;
+  transition: height 0.3s steps(4);
+  position: relative;
+}
+
+.grad-bar-label {
+  font-size: 5px;
+  color: var(--text-dim);
+  text-align: center;
+  position: absolute;
+  bottom: -12px;
+  width: 100%;
+}
+
+/* ══════════════════════════════════════════════════════════
+   CENTER PANEL — ROBOT + HUD
+   ══════════════════════════════════════════════════════════ */
+.center-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  position: relative;
+}
+
+/* HUD Corners */
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  gap: 8px;
+}
+
+.hud-box {
+  background: rgba(15,23,42,0.85);
+  border: 1px solid var(--border-cyan);
+  padding: 6px 8px;
+  font-size: 7px;
+  line-height: 1.8;
+  flex: 1;
+  white-space: nowrap;
+}
+
+.hud-box .label { color: var(--text-dim); }
+.hud-box .value { color: var(--text-primary); }
+.hud-box .good { color: var(--healthy); }
+.hud-box .bad { color: var(--fault-red); }
+.hud-box .warn { color: var(--warning); }
+.hud-box .accent { color: var(--llm-accent); }
+.hud-box .online { color: var(--healthy); }
+
+/* Health Bar */
+.health-bar-container {
+  width: 90%;
+  margin: 4px auto;
+}
+
+.health-bar-label {
+  font-size: 6px;
+  color: var(--text-dim);
+  margin-bottom: 2px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.health-bar-outer {
+  height: 12px;
+  background: var(--bg-deep);
+  border: 1px solid var(--border-cyan);
+  position: relative;
+  overflow: hidden;
+}
+
+.health-bar-inner {
+  height: 100%;
+  transition: width 0.5s steps(8), background-color 0.5s steps(4);
+  position: relative;
+}
+
+.health-bar-inner::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0px,
+    transparent 6px,
+    rgba(0,0,0,0.3) 6px,
+    rgba(0,0,0,0.3) 8px
+  );
+}
+
+/* Action Bar */
+.action-bar {
+  font-size: 7px;
+  color: var(--border-cyan);
+  text-align: center;
+  padding: 4px;
+  border: 1px solid var(--border-cyan);
+  background: rgba(15,23,42,0.85);
+  width: 80%;
+  margin: 4px auto;
+}
+
+.action-bar .dots::after {
+  content: '';
+  animation: ellipsis 1.5s steps(4) infinite;
+}
+
+@keyframes ellipsis {
+  0%   { content: ''; }
+  25%  { content: '.'; }
+  50%  { content: '..'; }
+  75%  { content: '...'; }
+}
+
+/* ══════════════════════════════════════════════════════════
+   THE ROBOT — CSS PIXEL ART
+   ══════════════════════════════════════════════════════════ */
+.robot-stage {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  width: 100%;
+  min-height: 300px;
+}
+
+.robot-root {
+  position: relative;
+  width: 160px;
+  height: 280px;
+  image-rendering: pixelated;
+  transition: transform 0.3s steps(4);
+}
+
+/* Pixel block helper */
+.px { position: absolute; image-rendering: pixelated; }
+
+/* ── HEAD ── */
+.robot-head {
+  position: absolute;
+  top: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 64px; height: 48px;
+  background: var(--border-cyan);
+  border: 3px solid var(--bg-deep);
+  box-shadow: inset -4px -4px 0 var(--blue-shadow), inset 4px 4px 0 var(--cyan-light);
+  z-index: 5;
+}
+
+.robot-head::before {
+  content: '';
+  position: absolute;
+  top: -8px; left: 50%;
+  transform: translateX(-50%);
+  width: 16px; height: 8px;
+  background: var(--cyan-light);
+  border: 2px solid var(--bg-deep);
+}
+
+/* Eyes */
+.robot-eyes {
+  position: absolute;
+  top: 14px; left: 50%;
+  transform: translateX(-50%);
+  width: 40px; height: 12px;
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  z-index: 6;
+}
+
+.eye {
+  width: 12px; height: 12px;
+  background: var(--cyan-glow);
+  border: 2px solid var(--bg-deep);
+  box-shadow: 0 0 6px var(--border-cyan);
+  transition: all 0.3s steps(2);
+}
+
+.eye.dead {
+  background: var(--fault-red);
+  clip-path: polygon(20% 0%, 50% 30%, 80% 0%, 100% 20%, 70% 50%, 100% 80%, 80% 100%, 50% 70%, 20% 100%, 0% 80%, 30% 50%, 0% 20%);
+  box-shadow: 0 0 6px var(--fault-red);
+}
+
+/* Mouth */
+.robot-mouth {
+  position: absolute;
+  top: 32px; left: 50%;
+  transform: translateX(-50%);
+  width: 20px; height: 6px;
+  background: var(--bg-deep);
+  border: 1px solid var(--blue-shadow);
+  z-index: 6;
+}
+
+/* ── CHEST ── */
+.robot-chest {
+  position: absolute;
+  top: 52px; left: 50%;
+  transform: translateX(-50%);
+  width: 80px; height: 72px;
+  background: var(--border-cyan);
+  border: 3px solid var(--bg-deep);
+  box-shadow: inset -4px -4px 0 var(--blue-shadow), inset 4px 4px 0 var(--cyan-light);
+  z-index: 4;
+}
+
+/* Chest Panel Screen */
+.chest-screen {
+  position: absolute;
+  top: 8px; left: 50%;
+  transform: translateX(-50%);
+  width: 48px; height: 32px;
+  background: var(--bg-deep);
+  border: 2px solid var(--blue-shadow);
+  overflow: hidden;
+  z-index: 7;
+}
+
+.chest-screen canvas {
+  width: 100%; height: 100%;
+  image-rendering: pixelated;
+}
+
+/* Power Core */
+.robot-power-core {
+  position: absolute;
+  top: 48px; left: 50%;
+  transform: translateX(-50%);
+  width: 16px; height: 16px;
+  background: var(--cyan-glow);
+  border: 2px solid var(--border-cyan);
+  box-shadow: 0 0 12px var(--border-cyan), 0 0 24px rgba(56,189,248,0.3);
+  z-index: 8;
+  animation: corePulseIdle 2.4s steps(1) infinite;
+}
+
+@keyframes corePulseIdle {
+  0%, 100% { box-shadow: 0 0 8px var(--border-cyan), 0 0 16px rgba(56,189,248,0.2); }
+  50% { box-shadow: 0 0 16px var(--border-cyan), 0 0 32px rgba(56,189,248,0.4); }
+}
+
+/* ── SPINE ── */
+.robot-spine {
+  position: absolute;
+  top: 55px; left: 50%;
+  transform: translateX(-50%);
+  width: 12px; height: 120px;
+  background: linear-gradient(180deg, var(--cyan-light) 0%, var(--border-cyan) 50%, var(--blue-primary) 100%);
+  border: 2px solid var(--bg-deep);
+  z-index: 2;
+}
+
+.robot-spine .flow-dot {
+  position: absolute;
+  width: 4px; height: 4px;
+  background: var(--cyan-glow);
+  box-shadow: 0 0 4px var(--border-cyan);
+  left: 50%;
+  transform: translateX(-50%);
+  animation: dataFlow var(--data-flow-speed) steps(1) infinite;
+  z-index: 3;
+}
+
+/* ── ARMS ── */
+.robot-left-arm, .robot-right-arm {
+  position: absolute;
+  top: 56px;
+  width: 24px; height: 80px;
+  background: var(--border-cyan);
+  border: 3px solid var(--bg-deep);
+  box-shadow: inset -3px -3px 0 var(--blue-shadow);
+  z-index: 3;
+  transform-origin: top center;
+}
+
+.robot-left-arm { left: 6px; }
+.robot-right-arm { right: 6px; }
+
+.robot-left-arm::after, .robot-right-arm::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 16px; height: 16px;
+  background: var(--cyan-light);
+  border: 2px solid var(--bg-deep);
+}
+
+/* Shoulder Joints */
+.robot-left-arm::before, .robot-right-arm::before {
+  content: '';
+  position: absolute;
+  top: -4px; left: 50%;
+  transform: translateX(-50%);
+  width: 12px; height: 8px;
+  background: var(--blue-shadow);
+  border: 2px solid var(--bg-deep);
+  border-radius: 0;
+}
+
+/* ── LEGS ── */
+.robot-legs {
+  position: absolute;
+  bottom: 0; left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  z-index: 3;
+}
+
+.robot-leg {
+  width: 28px; height: 72px;
+  background: var(--blue-primary);
+  border: 3px solid var(--bg-deep);
+  box-shadow: inset -3px -3px 0 var(--blue-deep);
+  position: relative;
+}
+
+.robot-leg::after {
+  content: '';
+  position: absolute;
+  bottom: 0; left: -2px;
+  width: 32px; height: 12px;
+  background: var(--blue-deep);
+  border: 2px solid var(--bg-deep);
+}
+
+/* ── DAMAGE OVERLAYS ── */
+.damage-overlay {
+  position: absolute;
+  top: 0; left: 0; right: 0; bottom: 0;
+  pointer-events: none;
+  z-index: 20;
+}
+
+/* Warning Badge */
+.fault-badge {
+  position: absolute;
+  font-size: 7px;
+  padding: 2px 6px;
+  background: var(--fault-red);
+  color: white;
+  border: 1px solid var(--bg-deep);
+  z-index: 30;
+  animation: badgeBounce 0.6s steps(1) infinite;
+  display: none;
+}
+
+@keyframes badgeBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+/* Crack Effect */
+.crack-line {
+  position: absolute;
+  background: var(--crack-black);
+  z-index: 15;
+  display: none;
+}
+
+/* Spark Particles */
+.spark {
+  position: absolute;
+  width: 4px; height: 4px;
+  background: var(--spark-yellow);
+  box-shadow: 0 0 4px var(--warning);
+  z-index: 25;
+  display: none;
+  animation: sparkBurst 0.5s steps(1) infinite;
+}
+
+@keyframes sparkBurst {
+  0%   { transform: translate(0, 0) scale(1); opacity: 1; }
+  25%  { transform: translate(var(--sx, 10px), var(--sy, -10px)) scale(1.2); opacity: 0.8; }
+  50%  { transform: translate(calc(var(--sx, 10px) * 2), calc(var(--sy, -10px) * 2)) scale(0.8); opacity: 0.5; }
+  75%  { transform: translate(calc(var(--sx, 10px) * 2.5), calc(var(--sy, -10px) * 2.5)) scale(0.4); opacity: 0.2; }
+  100% { transform: translate(0, 0) scale(1); opacity: 1; }
+}
+
+/* Smoke Puff */
+.smoke-puff {
+  position: absolute;
+  width: 8px; height: 8px;
+  background: var(--text-dim);
+  opacity: 0.4;
+  z-index: 22;
+  display: none;
+  animation: smokeRise 1.2s steps(1) infinite;
+}
+
+@keyframes smokeRise {
+  0%   { transform: translateY(0) scale(1); opacity: 0.4; }
+  50%  { transform: translateY(-12px) scale(1.3); opacity: 0.2; }
+  100% { transform: translateY(-24px) scale(1.6); opacity: 0; }
+}
+
+/* Repair Beam */
+.repair-beam {
+  position: absolute;
+  top: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 40px;
+  height: 0;
+  background: linear-gradient(180deg, rgba(56,189,248,0) 0%, rgba(56,189,248,0.4) 30%, rgba(56,189,248,0.7) 100%);
+  z-index: 18;
+  display: none;
+  animation: repairBeam var(--beam-dur) steps(1) 1;
+}
+
+/* Repair Particles */
+.repair-particle {
+  position: absolute;
+  width: 4px; height: 4px;
+  background: var(--warning);
+  box-shadow: 0 0 6px var(--warning);
+  z-index: 24;
+  display: none;
+}
+
+/* Heal Burst */
+.heal-burst-overlay {
+  position: absolute;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(1);
+  width: 200px; height: 200px;
+  background: radial-gradient(circle, rgba(34,197,94,0.6) 0%, rgba(34,197,94,0) 70%);
+  z-index: 28;
+  display: none;
+  pointer-events: none;
+}
+
+/* XP Badge */
+.xp-badge {
+  position: absolute;
+  top: 20%;
+  right: 10%;
+  font-size: 8px;
+  color: var(--spark-yellow);
+  text-shadow: 0 0 8px var(--spark-yellow);
+  z-index: 30;
+  display: none;
+}
+
+/* Wrench Icons */
+.wrench-icon {
+  position: absolute;
+  font-size: 10px;
+  z-index: 26;
+  display: none;
+  animation: orbitWrench 2s steps(8) infinite;
+}
+
+@keyframes orbitWrench {
+  0%   { transform: rotate(0deg) translateX(40px) rotate(0deg); }
+  100% { transform: rotate(360deg) translateX(40px) rotate(-360deg); }
+}
+
+/* Healing Status Text */
+.healing-text {
+  position: absolute;
+  bottom: -24px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 7px;
+  color: var(--warning);
+  z-index: 30;
+  display: none;
+  white-space: nowrap;
+}
+
+/* Repair Progress Bar */
+.repair-progress-bar {
+  position: absolute;
+  bottom: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 120px;
+  height: 8px;
+  background: var(--bg-deep);
+  border: 1px solid var(--warning);
+  display: none;
+  z-index: 30;
+}
+
+.repair-progress-fill {
+  height: 100%;
+  background: var(--warning);
+  width: 0%;
+  transition: width 0.15s steps(4);
+}
+
+/* ══════════════════════════════════════════════════════════
+   ANIMATION KEYFRAMES — ALL STATES
+   ══════════════════════════════════════════════════════════ */
+
+@keyframes idleBreath {
+  0%   { transform: translateY(0px); filter: brightness(1.00); }
+  25%  { transform: translateY(-1px); filter: brightness(1.05); }
+  50%  { transform: translateY(-2px); filter: brightness(1.10); }
+  75%  { transform: translateY(-1px); filter: brightness(1.05); }
+  100% { transform: translateY(0px); filter: brightness(1.00); }
+}
+
+@keyframes faultShake {
+  0%   { transform: translate(0px, 0px) rotate(0deg); }
+  10%  { transform: translate(-3px, 1px) rotate(-1deg); }
+  20%  { transform: translate(3px, -1px) rotate(1deg); }
+  30%  { transform: translate(-3px, 2px) rotate(0deg); }
+  40%  { transform: translate(3px, 0px) rotate(1deg); }
+  50%  { transform: translate(-2px, -2px) rotate(-1deg); }
+  60%  { transform: translate(2px, 1px) rotate(0deg); }
+  70%  { transform: translate(-3px, 0px) rotate(1deg); }
+  80%  { transform: translate(3px, 2px) rotate(-1deg); }
+  90%  { transform: translate(-1px, -1px) rotate(0deg); }
+  100% { transform: translate(0px, 0px) rotate(0deg); }
+}
+
+@keyframes healingPulse {
+  0%   { box-shadow: 0 0 0px 0px var(--warning); filter: brightness(1.0) sepia(0.2); }
+  30%  { box-shadow: 0 0 8px 4px var(--warning); filter: brightness(1.3) sepia(0.4); }
+  60%  { box-shadow: 0 0 16px 8px var(--warning); filter: brightness(1.6) sepia(0.6); }
+  80%  { box-shadow: 0 0 10px 5px var(--warning); filter: brightness(1.4) sepia(0.5); }
+  100% { box-shadow: 0 0 0px 0px var(--warning); filter: brightness(1.0) sepia(0.2); }
+}
+
+@keyframes healedBurst {
+  0%   { transform: translate(-50%,-50%) scale(1.00); opacity: 1.0; }
+  15%  { transform: translate(-50%,-50%) scale(1.15); opacity: 1.0; filter: brightness(2.0); }
+  30%  { transform: translate(-50%,-50%) scale(1.30); opacity: 0.9; filter: brightness(2.5); }
+  50%  { transform: translate(-50%,-50%) scale(1.20); opacity: 0.7; }
+  70%  { transform: translate(-50%,-50%) scale(1.10); opacity: 0.5; }
+  85%  { transform: translate(-50%,-50%) scale(1.05); opacity: 0.3; }
+  100% { transform: translate(-50%,-50%) scale(1.00); opacity: 0.0; }
+}
+
+@keyframes dataFlow {
+  0%   { top: 100%; opacity: 0.0; }
+  10%  { top: 90%; opacity: 1.0; }
+  50%  { top: 50%; opacity: 1.0; }
+  90%  { top: 10%; opacity: 1.0; }
+  100% { top: 0%; opacity: 0.0; }
+}
+
+@keyframes spineFlicker {
+  0%   { opacity: 1.0; filter: grayscale(0%) brightness(1.0); }
+  20%  { opacity: 0.8; filter: grayscale(30%) brightness(0.8); }
+  40%  { opacity: 0.5; filter: grayscale(60%) brightness(0.6); }
+  55%  { opacity: 0.7; filter: grayscale(40%) brightness(0.75); }
+  70%  { opacity: 0.3; filter: grayscale(80%) brightness(0.4); }
+  85%  { opacity: 0.5; filter: grayscale(60%) brightness(0.55); }
+  100% { opacity: 0.2; filter: grayscale(90%) brightness(0.3); }
+}
+
+@keyframes headPulse {
+  0%   { transform: translateX(-50%) scale(1.00) translateY(0px); filter: hue-rotate(0deg) brightness(1.0); }
+  25%  { transform: translateX(-50%) scale(1.08) translateY(-2px); filter: hue-rotate(20deg) brightness(1.2); }
+  50%  { transform: translateX(-50%) scale(1.15) translateY(-4px); filter: hue-rotate(40deg) brightness(1.4); }
+  75%  { transform: translateX(-50%) scale(1.08) translateY(-2px); filter: hue-rotate(20deg) brightness(1.2); }
+  100% { transform: translateX(-50%) scale(1.00) translateY(0px); filter: hue-rotate(0deg) brightness(1.0); }
+}
+
+@keyframes corePulse {
+  0%   { filter: brightness(0.3) saturate(0.5); transform: translateX(-50%) scale(0.90); }
+  20%  { filter: brightness(2.0) saturate(2.0); transform: translateX(-50%) scale(1.15); }
+  40%  { filter: brightness(0.4) saturate(0.6); transform: translateX(-50%) scale(0.92); }
+  60%  { filter: brightness(1.8) saturate(1.8); transform: translateX(-50%) scale(1.12); }
+  80%  { filter: brightness(0.5) saturate(0.7); transform: translateX(-50%) scale(0.95); }
+  100% { filter: brightness(0.3) saturate(0.5); transform: translateX(-50%) scale(0.90); }
+}
+
+@keyframes bodyFlickerRed {
+  0%   { filter: none; }
+  15%  { filter: brightness(1.5) sepia(1) hue-rotate(310deg) saturate(3); }
+  30%  { filter: none; }
+  45%  { filter: brightness(1.8) sepia(1) hue-rotate(310deg) saturate(4); }
+  60%  { filter: none; }
+  75%  { filter: brightness(1.3) sepia(1) hue-rotate(310deg) saturate(2); }
+  90%  { filter: none; }
+  100% { filter: brightness(1.6) sepia(1) hue-rotate(310deg) saturate(3); }
+}
+
+@keyframes armDrop {
+  0%   { transform: rotate(0deg) translateY(0px); opacity: 1.0; }
+  30%  { transform: rotate(15deg) translateY(4px); opacity: 0.8; }
+  60%  { transform: rotate(25deg) translateY(8px); opacity: 0.5; }
+  80%  { transform: rotate(30deg) translateY(10px); opacity: 0.4; }
+  100% { transform: rotate(30deg) translateY(10px); opacity: 0.3; }
+}
+
+@keyframes robotBounce {
+  0%   { transform: translateY(0px); }
+  25%  { transform: translateY(-6px); }
+  50%  { transform: translateY(0px); }
+  75%  { transform: translateY(-4px); }
+  100% { transform: translateY(0px); }
+}
+
+@keyframes repairBeam {
+  0%   { height: 0%; opacity: 0.0; }
+  10%  { height: 15%; opacity: 0.8; }
+  30%  { height: 45%; opacity: 0.9; }
+  60%  { height: 80%; opacity: 1.0; }
+  80%  { height: 95%; opacity: 0.9; }
+  100% { height: 100%; opacity: 0.0; }
+}
+
+@keyframes xpFloat {
+  0%   { transform: translateY(0px) scale(1.0); opacity: 1.0; }
+  40%  { transform: translateY(-20px) scale(1.1); opacity: 1.0; }
+  70%  { transform: translateY(-40px) scale(1.0); opacity: 0.8; }
+  100% { transform: translateY(-64px) scale(0.9); opacity: 0.0; }
+}
+
+/* ── State Utility Classes ── */
+.robot-state-healthy .robot-chest   { animation: idleBreath 2.4s steps(1) infinite; }
+.robot-state-fault-shake            { animation: faultShake 0.4s steps(1) infinite !important; }
+.robot-state-lr-bounce              { animation: robotBounce 0.5s steps(1) infinite !important; }
+.robot-state-divergence             { animation: bodyFlickerRed 0.5s steps(1) infinite !important; }
+.spine-vanishing                    { animation: spineFlicker 1.6s steps(1) infinite alternate !important; }
+.head-overfitting                   { animation: headPulse 2.0s steps(1) infinite !important; }
+.core-lr-issue                      { animation: corePulse 0.6s steps(1) infinite !important; }
+.arm-dead                           { animation: armDrop 1.0s steps(1) 1 forwards !important; }
+.part-healing                       { animation: healingPulse 1.2s steps(1) infinite !important; }
+
+/* ══════════════════════════════════════════════════════════
+   RIGHT PANEL — LLM + CONTROLS
+   ══════════════════════════════════════════════════════════ */
+.oracle-box {
+  background: var(--bg-deep);
+  border: 1px solid var(--llm-accent);
+  padding: 8px;
+  margin-bottom: 8px;
+  font-size: 7px;
+  line-height: 1.8;
+}
+
+.oracle-header {
+  color: var(--llm-accent);
+  font-size: 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid var(--llm-accent);
+  padding-bottom: 4px;
+}
+
+.oracle-text {
+  color: var(--text-primary);
+  margin-bottom: 8px;
+  min-height: 40px;
+}
+
+.confidence-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.confidence-label { color: var(--text-dim); font-size: 6px; }
+
+.confidence-outer {
+  flex: 1;
+  height: 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--llm-accent);
+}
+
+.confidence-inner {
+  height: 100%;
+  background: var(--llm-accent);
+  transition: width 0.3s steps(4);
+}
+
+.patch-code {
+  background: #000;
+  border: 1px solid var(--text-dark);
+  padding: 6px;
+  font-size: 7px;
+  color: var(--healthy);
+  line-height: 1.6;
+  white-space: pre;
+  overflow-x: auto;
+  margin-top: 6px;
+}
+
+/* Action Buttons */
+.action-buttons {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.btn-pixel {
+  flex: 1;
+  padding: 8px 4px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  border: 2px solid;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.1s steps(2);
+  background: var(--bg-deep);
+}
+
+.btn-accept {
+  border-color: var(--healthy);
+  color: var(--healthy);
+}
+.btn-accept:hover {
+  background: var(--healthy);
+  color: var(--bg-deep);
+}
+
+.btn-reject {
+  border-color: var(--fault-red);
+  color: var(--fault-red);
+}
+.btn-reject:hover {
+  background: var(--fault-red);
+  color: var(--bg-deep);
+}
+
+/* Repair Timeline */
+.repair-timeline {
+  max-height: 120px;
+  overflow-y: auto;
+}
+
+.timeline-entry {
+  font-size: 6px;
+  padding: 4px 6px;
+  border-bottom: 1px solid var(--text-dark);
+  display: flex;
+  justify-content: space-between;
+  line-height: 1.6;
+}
+
+.timeline-entry .check { color: var(--healthy); }
+.timeline-entry .fail { color: var(--fault-red); }
+
+/* ══════════════════════════════════════════════════════════
+   CONTROL PANEL (Demo Controls)
+   ══════════════════════════════════════════════════════════ */
+.demo-controls {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15,23,42,0.95);
+  border: 2px solid var(--llm-accent);
+  border-bottom: none;
+  padding: 8px 16px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+  z-index: 100;
+  max-width: 800px;
+}
+
+.demo-controls .label {
+  font-size: 6px;
+  color: var(--llm-accent);
+  width: 100%;
+  text-align: center;
+  margin-bottom: 2px;
+}
+
+.demo-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 5px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-cyan);
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.demo-btn:hover {
+  background: var(--border-cyan);
+  color: var(--bg-deep);
+}
+
+.demo-btn.active {
+  background: var(--warning);
+  color: var(--bg-deep);
+  border-color: var(--warning);
+}
+
+/* ══════════════════════════════════════════════════════════
+   RESPONSIVE
+   ══════════════════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .dashboard {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr auto;
+    height: auto;
+    min-height: 100vh;
+  }
+  .panel { border: 1px solid var(--border-cyan); }
+  .robot-root { width: 120px; height: 220px; }
+}
+</style>
+</head>
+<body>
+
+<div class="dashboard">
+  <!-- ═══════ LEFT PANEL — CHARTS ═══════ -->
+  <div class="panel" id="leftPanel">
+    <div class="panel-title">[ TRAINING METRICS ]</div>
+
+    <div class="chart-container">
+      <div class="chart-label">LOSS CURVE</div>
+      <canvas class="pixel-chart" id="lossChart" width="280" height="100"></canvas>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-label">GRADIENT NORMS (PER LAYER)</div>
+      <div class="gradient-bars" id="gradientBars"></div>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-label">LEARNING RATE</div>
+      <canvas class="pixel-chart" id="lrChart" width="280" height="80"></canvas>
+    </div>
+
+    <div class="chart-container">
+      <div class="chart-label">ACCURACY</div>
+      <canvas class="pixel-chart" id="accChart" width="280" height="80"></canvas>
+    </div>
+  </div>
+
+  <!-- ═══════ CENTER PANEL — ROBOT + HUD ═══════ -->
+  <div class="panel center-panel" id="centerPanel">
+    <!-- HUD Top -->
+    <div class="hud-top">
+      <div class="hud-box" id="hudStats">
+        <div><span class="label">MODEL:</span> <span class="value" id="hudModel">ResNet-50</span></div>
+        <div><span class="label">EPOCH:</span> <span class="value" id="hudEpoch">042</span> / <span class="value">100</span></div>
+        <div><span class="label">LOSS:</span> <span class="value good" id="hudLoss">0.342</span> <span class="good">↓</span></div>
+        <div><span class="label">ACC:</span> <span class="value good" id="hudAcc">87.3%</span> <span class="good">↑</span></div>
+      </div>
+      <div class="hud-box" id="hudStatus">
+        <div><span class="label">LLM:</span> <span class="online" id="hudLLM">● ONLINE</span></div>
+        <div><span class="label">FAULTS:</span> <span class="warn" id="hudFaults">0</span></div>
+        <div><span class="label">REPAIRS:</span> <span class="good" id="hudRepairs">0</span> <span class="good">✓</span></div>
+        <div><span class="label">FAILED:</span> <span class="bad" id="hudFailed">0</span> <span class="bad">✗</span></div>
+      </div>
+    </div>
+
+    <!-- Robot Stage -->
+    <div class="robot-stage">
+      <div class="robot-root robot-state-healthy" id="robotRoot">
+        <!-- Head -->
+        <div class="robot-head" id="robotHead">
+          <div class="robot-eyes">
+            <div class="eye" id="eyeLeft"></div>
+            <div class="eye" id="eyeRight"></div>
+          </div>
+          <div class="robot-mouth"></div>
+        </div>
+
+        <!-- Chest -->
+        <div class="robot-chest" id="robotChest">
+          <div class="chest-screen">
+            <canvas id="chestLossCanvas" width="44" height="28"></canvas>
+          </div>
+          <div class="robot-power-core" id="robotCore"></div>
+        </div>
+
+        <!-- Spine -->
+        <div class="robot-spine" id="robotSpine">
+          <div class="flow-dot" style="--i:0"></div>
+          <div class="flow-dot" style="--i:1"></div>
+          <div class="flow-dot" style="--i:2"></div>
+          <div class="flow-dot" style="--i:3"></div>
+          <div class="flow-dot" style="--i:4"></div>
+          <div class="flow-dot" style="--i:5"></div>
+        </div>
+
+        <!-- Arms -->
+        <div class="robot-left-arm" id="robotLeftArm"></div>
+        <div class="robot-right-arm" id="robotRightArm"></div>
+
+        <!-- Legs -->
+        <div class="robot-legs" id="robotLegs">
+          <div class="robot-leg" id="legLeft"></div>
+          <div class="robot-leg" id="legRight"></div>
+        </div>
+
+        <!-- Damage / FX overlays -->
+        <div class="fault-badge" id="faultBadge">! FAULT</div>
+        <div class="repair-beam" id="repairBeam"></div>
+        <div class="heal-burst-overlay" id="healBurst"></div>
+        <div class="xp-badge" id="xpBadge">+150 XP REPAIR</div>
+        <div class="healing-text" id="healingText">APPLYING PATCH...</div>
+        <div class="repair-progress-bar" id="repairProgressBar">
+          <div class="repair-progress-fill" id="repairProgressFill"></div>
+        </div>
+        <div class="wrench-icon" id="wrench1" style="top:40%;left:50%;">🔧</div>
+        <div class="wrench-icon" id="wrench2" style="top:40%;left:50%;animation-delay:-0.7s;">🔧</div>
+
+        <!-- Sparks for exploding gradient -->
+        <div class="spark" id="spark1" style="--sx:15px;--sy:-12px;top:55px;left:20px;"></div>
+        <div class="spark" id="spark2" style="--sx:-10px;--sy:-15px;top:60px;right:20px;"></div>
+        <div class="spark" id="spark3" style="--sx:12px;--sy:8px;top:80px;left:15px;"></div>
+        <div class="spark" id="spark4" style="--sx:-14px;--sy:10px;top:75px;right:15px;"></div>
+        <div class="spark" id="spark5" style="--sx:8px;--sy:-18px;top:65px;left:40px;"></div>
+        <div class="spark" id="spark6" style="--sx:-8px;--sy:-14px;top:70px;right:35px;"></div>
+
+        <!-- Smoke -->
+        <div class="smoke-puff" id="smoke1" style="top:50px;left:10px;animation-delay:0s;"></div>
+        <div class="smoke-puff" id="smoke2" style="top:50px;right:10px;animation-delay:0.4s;"></div>
+      </div>
+    </div>
+
+    <!-- Health Bar -->
+    <div class="health-bar-container">
+      <div class="health-bar-label">
+        <span>NN HEALTH</span>
+        <span id="healthPct">87%</span>
+      </div>
+      <div class="health-bar-outer">
+        <div class="health-bar-inner" id="healthBar" style="width:87%;background:var(--healthy);"></div>
+      </div>
+    </div>
+
+    <!-- Action Bar -->
+    <div class="action-bar">
+      <span>⚙</span> <span id="actionText">MONITORING EPOCH 042</span><span class="dots"></span>
+    </div>
+  </div>
+
+  <!-- ═══════ RIGHT PANEL — LLM + LOG ═══════ -->
+  <div class="panel" id="rightPanel">
+    <div class="panel-title">[ ORACLE ENGINE ]</div>
+
+    <div class="oracle-box" id="oracleBox">
+      <div class="oracle-header">🧠 ORACLE SAYS:</div>
+      <div class="oracle-text" id="oracleText">
+        All systems nominal. Training proceeding as expected. No faults detected.
+      </div>
+      <div class="confidence-bar">
+        <span class="confidence-label">CONFIDENCE:</span>
+        <div class="confidence-outer">
+          <div class="confidence-inner" id="confidenceBar" style="width:95%;"></div>
+        </div>
+        <span class="confidence-label" id="confidencePct">95%</span>
+      </div>
+      <div class="patch-code" id="patchCode">&gt; No patches needed</div>
+    </div>
+
+    <div class="action-buttons">
+      <button class="btn-pixel btn-accept" id="btnAccept" onclick="acceptRepair()">✓ ACCEPT</button>
+      <button class="btn-pixel btn-reject" id="btnReject" onclick="rejectRepair()">✗ REJECT</button>
+    </div>
+
+    <div class="panel-title" style="margin-top:8px;">[ REPAIR LOG ]</div>
+    <div class="repair-timeline" id="repairTimeline">
+      <!-- Dynamic entries -->
+    </div>
+  </div>
+</div>
+
+<!-- ═══════ DEMO CONTROLS ═══════ -->
+<div class="demo-controls" id="demoControls">
+  <div class="label">▼ TRIGGER FAULT / STATE ▼</div>
+  <button class="demo-btn" onclick="triggerState('healthy')">HEALTHY</button>
+  <button class="demo-btn" onclick="triggerState('vanishing_gradient')">VANISHING GRAD</button>
+  <button class="demo-btn" onclick="triggerState('exploding_gradient')">EXPLODING GRAD</button>
+  <button class="demo-btn" onclick="triggerState('overfitting')">OVERFITTING</button>
+  <button class="demo-btn" onclick="triggerState('divergence')">DIVERGENCE</button>
+  <button class="demo-btn" onclick="triggerState('dead_neurons')">DEAD NEURONS</button>
+  <button class="demo-btn" onclick="triggerState('lr_issue')">LR ISSUE</button>
+  <button class="demo-btn" onclick="triggerState('healing')">HEAL</button>
+  <button class="demo-btn" onclick="triggerState('healed')">HEALED!</button>
+</div>
+
+<script>
+// ══════════════════════════════════════════════════════════
+//  SHNN STATE MACHINE — Full Implementation
+// ══════════════════════════════════════════════════════════
+
+const FAULT_BODY_MAP = {
+  vanishing_gradient: { parts: ["spine","legs"],                     severity: "warning"  },
+  exploding_gradient: { parts: ["spine","left_arm","right_arm"],     severity: "critical" },
+  overfitting:        { parts: ["head","legs"],                      severity: "warning"  },
+  divergence:         { parts: ["chest","head"],                     severity: "critical" },
+  dead_neurons:       { parts: ["left_arm"],                         severity: "warning"  },
+  lr_issue:           { parts: ["power_core"],                       severity: "warning"  },
+};
+
+const FAULT_DESCRIPTIONS = {
+  vanishing_gradient: {
+    text: "Vanishing gradient detected in layers 3-7. Gradient norms falling below 0.01. Spine signal degrading rapidly.",
+    confidence: 82,
+    patch: `> clip_grad_norm_(\n    model.parameters(),\n    max_norm=1.0\n  )\n> scheduler = CosineAnnealingLR(\n    optimizer, T_max=50\n  )`,
+    action: "GRAD CLIPPED"
+  },
+  exploding_gradient: {
+    text: "Exploding gradient overflow! Gradient norms exceeding 100+ in layers 1-4. Immediate clipping required.",
+    confidence: 91,
+    patch: `> torch.nn.utils.clip_grad_value_(\n    model.parameters(),\n    clip_value=0.5\n  )\n> optimizer.param_groups[0]\n    ['lr'] *= 0.1`,
+    action: "GRAD CLAMPED"
+  },
+  overfitting: {
+    text: "Overfitting detected. Train-val gap: 0.34. Model memorizing training data — generalization failing.",
+    confidence: 78,
+    patch: `> model.add_module(\n    'dropout',\n    nn.Dropout(p=0.3)\n  )\n> augment = T.RandomAffine(\n    degrees=15, scale=(0.8,1.2)\n  )`,
+    action: "DROP ADDED"
+  },
+  divergence: {
+    text: "CRITICAL: Training divergence! Loss exploding: 0.34 → 847.2 in 3 epochs. Emergency LR reduction.",
+    confidence: 95,
+    patch: `> optimizer.param_groups[0]\n    ['lr'] = 1e-5\n> scheduler = ReduceLROnPlateau(\n    optimizer, patience=3,\n    factor=0.1\n  )`,
+    action: "LR RESET"
+  },
+  dead_neurons: {
+    text: "Dead neurons detected: 47% of units in layer 5 showing zero activation. Applying LeakyReLU swap.",
+    confidence: 85,
+    patch: `> # Replace ReLU → LeakyReLU\n> for name, m in model.named_modules():\n>   if isinstance(m, nn.ReLU):\n>     setattr(parent, name,\n>       nn.LeakyReLU(0.01))`,
+    action: "RELU FIXED"
+  },
+  lr_issue: {
+    text: "Learning rate oscillation detected. LR swinging between 0.1 and 0.0001 erratically. Stabilizing.",
+    confidence: 73,
+    patch: `> scheduler = CosineAnnealingWarmRestarts(\n    optimizer,\n    T_0=10, T_mult=2\n  )\n> optimizer.param_groups[0]\n    ['lr'] = 3e-4`,
+    action: "LR ADJUSTED"
+  },
+};
+
+const VALID_TRANSITIONS = {
+  idle:       ["monitoring"],
+  monitoring: ["fault","critical","idle"],
+  fault:      ["healing","critical","monitoring"],
+  critical:   ["healing","monitoring"],
+  healing:    ["healed","critical"],
+  healed:     ["monitoring"],
+};
+
+// ── Current State ──
+let currentState = "monitoring";
+let currentFault = null;
+let faultParts   = [];
+let healthScore  = 87;
+let repairProg   = 0;
+let repairTimer  = null;
+let epochNum     = 42;
+let totalFaults  = 0;
+let totalRepairs = 0;
+let totalFailed  = 0;
+let repairHistory = [];
+
+// ── DOM References ──
+const robotRoot     = document.getElementById('robotRoot');
+const robotHead     = document.getElementById('robotHead');
+const robotChest    = document.getElementById('robotChest');
+const robotSpine    = document.getElementById('robotSpine');
+const robotCore     = document.getElementById('robotCore');
+const robotLeftArm  = document.getElementById('robotLeftArm');
+const robotRightArm = document.getElementById('robotRightArm');
+const robotLegs     = document.getElementById('robotLegs');
+const eyeLeft       = document.getElementById('eyeLeft');
+const eyeRight      = document.getElementById('eyeRight');
+const faultBadge    = document.getElementById('faultBadge');
+const repairBeam    = document.getElementById('repairBeam');
+const healBurst     = document.getElementById('healBurst');
+const xpBadge       = document.getElementById('xpBadge');
+const healingText   = document.getElementById('healingText');
+const repairProgressBar = document.getElementById('repairProgressBar');
+const repairProgressFill = document.getElementById('repairProgressFill');
+const healthBar     = document.getElementById('healthBar');
+const healthPct     = document.getElementById('healthPct');
+const actionText    = document.getElementById('actionText');
+const oracleText    = document.getElementById('oracleText');
+const patchCode     = document.getElementById('patchCode');
+const confidenceBar = document.getElementById('confidenceBar');
+const confidencePct = document.getElementById('confidencePct');
+const hudFaults     = document.getElementById('hudFaults');
+const hudRepairs    = document.getElementById('hudRepairs');
+const hudFailed     = document.getElementById('hudFailed');
+const hudEpoch      = document.getElementById('hudEpoch');
+const hudLoss       = document.getElementById('hudLoss');
+const hudAcc        = document.getElementById('hudAcc');
+const timeline      = document.getElementById('repairTimeline');
+
+const sparks = [document.getElementById('spark1'),document.getElementById('spark2'),
+  document.getElementById('spark3'),document.getElementById('spark4'),
+  document.getElementById('spark5'),document.getElementById('spark6')];
+const smokes = [document.getElementById('smoke1'),document.getElementById('smoke2')];
+const wrenches = [document.getElementById('wrench1'),document.getElementById('wrench2')];
+
+// ══════════════════════════════════════════════════════════
+//  RESET ALL VISUAL STATES
+// ══════════════════════════════════════════════════════════
+function resetVisuals() {
+  // Remove all state classes
+  robotRoot.className = 'robot-root';
+  robotSpine.classList.remove('spine-vanishing');
+  robotHead.classList.remove('head-overfitting');
+  robotCore.classList.remove('core-lr-issue');
+  robotLeftArm.classList.remove('arm-dead');
+  robotLeftArm.style.filter = '';
+  robotLeftArm.style.animation = '';
+  robotRightArm.style.filter = '';
+  robotRightArm.style.animation = '';
+  robotHead.style.animation = '';
+  robotHead.style.filter = '';
+  robotLegs.style.opacity = '';
+  robotLegs.style.filter = '';
+  robotSpine.style.animation = '';
+  robotSpine.style.filter = '';
+  robotCore.style.animation = '';
+  robotChest.style.animation = '';
+  robotChest.style.filter = '';
+
+  // Eyes
+  eyeLeft.classList.remove('dead');
+  eyeRight.classList.remove('dead');
+
+  // Hide FX
+  faultBadge.style.display = 'none';
+  repairBeam.style.display = 'none';
+  healBurst.style.display = 'none';
+  xpBadge.style.display = 'none';
+  healingText.style.display = 'none';
+  repairProgressBar.style.display = 'none';
+  repairProgressFill.style.width = '0%';
+
+  sparks.forEach(s => s.style.display = 'none');
+  smokes.forEach(s => s.style.display = 'none');
+  wrenches.forEach(w => w.style.display = 'none');
+
+  // Clear any healing-related
+  document.querySelectorAll('.part-healing').forEach(el => el.classList.remove('part-healing'));
+}
+
+// ══════════════════════════════════════════════════════════
+//  APPLY VISUAL STATE
+// ══════════════════════════════════════════════════════════
+function applyState(state, faultType) {
+  resetVisuals();
+
+  switch (state) {
+    case 'healthy':
+    case 'monitoring':
+    case 'idle':
+      robotRoot.classList.add('robot-state-healthy');
+      actionText.textContent = `MONITORING EPOCH ${String(epochNum).padStart(3,'0')}`;
+      oracleText.textContent = 'All systems nominal. Training proceeding as expected. No faults detected.';
+      patchCode.textContent = '> No patches needed';
+      confidenceBar.style.width = '95%';
+      confidencePct.textContent = '95%';
+      break;
+
+    case 'fault':
+    case 'critical':
+      applyFault(faultType);
+      break;
+
+    case 'healing':
+      applyHealing(faultType);
+      break;
+
+    case 'healed':
+      applyHealed();
+      break;
+  }
+
+  updateHealthBar();
+  updateHUD();
+}
+
+function applyFault(faultType) {
+  if (!faultType) return;
+  const info = FAULT_DESCRIPTIONS[faultType];
+  const bodyMap = FAULT_BODY_MAP[faultType];
+  if (!info || !bodyMap) return;
+
+  // Show fault badge
+  faultBadge.style.display = 'block';
+  faultBadge.textContent = '! ' + faultType.replace(/_/g,' ').toUpperCase();
+
+  // Set oracle
+  oracleText.textContent = info.text;
+  patchCode.textContent = info.patch;
+  confidenceBar.style.width = info.confidence + '%';
+  confidencePct.textContent = info.confidence + '%';
+  actionText.textContent = '⚠ FAULT DETECTED — ' + faultType.replace(/_/g,' ').toUpperCase();
+
+  // Drop health
+  healthScore = bodyMap.severity === 'critical' ? 25 : 52;
+
+  // Per-fault visuals
+  switch (faultType) {
+    case 'vanishing_gradient':
+      robotSpine.classList.add('spine-vanishing');
+      robotLegs.style.opacity = '0.4';
+      robotLegs.style.filter = 'grayscale(70%)';
+      faultBadge.style.top = '55px';
+      faultBadge.style.left = '50%';
+      faultBadge.style.transform = 'translateX(-50%)';
+      break;
+
+    case 'exploding_gradient':
+      robotRoot.classList.add('robot-state-fault-shake');
+      sparks.forEach(s => s.style.display = 'block');
+      smokes.forEach(s => s.style.display = 'block');
+      robotSpine.style.filter = 'brightness(1.5) saturate(2) hue-rotate(330deg)';
+      faultBadge.style.top = '45px';
+      faultBadge.style.left = '50%';
+      faultBadge.style.transform = 'translateX(-50%)';
+      break;
+
+    case 'overfitting':
+      robotHead.classList.add('head-overfitting');
+      robotLegs.style.opacity = '0.5';
+      robotLegs.style.filter = 'saturate(0.3) brightness(0.7)';
+      robotHead.style.filter = 'hue-rotate(60deg) saturate(1.5)';
+      faultBadge.style.top = '-15px';
+      faultBadge.style.left = '50%';
+      faultBadge.style.transform = 'translateX(-50%)';
+      break;
+
+    case 'divergence':
+      robotRoot.classList.add('robot-state-divergence');
+      eyeLeft.classList.add('dead');
+      eyeRight.classList.add('dead');
+      robotChest.style.filter = 'brightness(1.3) saturate(0.5)';
+      robotRoot.style.transform = 'rotate(5deg)';
+      faultBadge.style.top = '50px';
+      faultBadge.style.left = '50%';
+      faultBadge.style.transform = 'translateX(-50%)';
+      break;
+
+    case 'dead_neurons':
+      robotLeftArm.classList.add('arm-dead');
+      robotLeftArm.style.filter = 'grayscale(100%) brightness(0.3)';
+      faultBadge.style.top = '70px';
+      faultBadge.style.left = '-10px';
+      faultBadge.style.transform = 'none';
+      faultBadge.textContent = 'DEAD';
+      break;
+
+    case 'lr_issue':
+      robotRoot.classList.add('robot-state-lr-bounce');
+      robotCore.classList.add('core-lr-issue');
+      faultBadge.style.top = '75px';
+      faultBadge.style.left = '50%';
+      faultBadge.style.transform = 'translateX(-50%)';
+      break;
+  }
+}
+
+function applyHealing(faultType) {
+  const ft = faultType || currentFault;
+  if (!ft) return;
+
+  const info = FAULT_DESCRIPTIONS[ft];
+  const bodyMap = FAULT_BODY_MAP[ft];
+
+  // Show healing FX
+  repairBeam.style.display = 'block';
+  repairBeam.style.animation = 'none';
+  void repairBeam.offsetWidth;
+  repairBeam.style.animation = 'repairBeam 3s steps(1) 1';
+
+  healingText.style.display = 'block';
+  healingText.textContent = 'APPLYING PATCH...';
+  repairProgressBar.style.display = 'block';
+  wrenches.forEach(w => w.style.display = 'block');
+
+  // Make faulted parts glow orange
+  if (bodyMap) {
+    bodyMap.parts.forEach(part => {
+      const el = getPartElement(part);
+      if (el) el.classList.add('part-healing');
+    });
+  }
+
+  actionText.textContent = '🔧 HEALING — APPLYING LLM PATCH';
+  oracleText.textContent = info ? info.text : 'Generating repair patch...';
+  patchCode.textContent = info ? info.patch : '> analyzing...';
+
+  healthScore = 55;
+
+  // Animate repair progress
+  repairProg = 0;
+  clearInterval(repairTimer);
+  repairTimer = setInterval(() => {
+    repairProg = Math.min(100, repairProg + 5);
+    repairProgressFill.style.width = repairProg + '%';
+    if (repairProg >= 30) healingText.textContent = 'VALIDATING...';
+    if (repairProg >= 100) {
+      clearInterval(repairTimer);
+      healingText.textContent = 'REPAIR COMPLETE';
+    }
+  }, 150);
+}
+
+function applyHealed() {
+  resetVisuals();
+  robotRoot.classList.add('robot-state-healthy');
+
+  // Green burst
+  healBurst.style.display = 'block';
+  healBurst.style.animation = 'none';
+  void healBurst.offsetWidth;
+  healBurst.style.animation = 'healedBurst 0.8s steps(1) 1 forwards';
+
+  // XP float
+  xpBadge.style.display = 'block';
+  xpBadge.style.animation = 'none';
+  void xpBadge.offsetWidth;
+  xpBadge.style.animation = 'xpFloat 1.6s steps(1) 1 forwards';
+
+  // Power-up pose (temporary)
+  robotRoot.style.transform = 'scaleY(1.03)';
+  robotLeftArm.style.transform = 'rotate(-30deg)';
+  robotRightArm.style.transform = 'rotate(30deg)';
+
+  healthScore = 92;
+  actionText.textContent = '✓ REPAIR SUCCESSFUL — RESUMING TRAINING';
+  oracleText.textContent = 'Repair validated successfully! Model health restored. Continuing training.';
+  patchCode.textContent = '> Patch applied ✓\n> Validation passed ✓\n> Metrics stable ✓';
+  confidenceBar.style.width = '98%';
+  confidencePct.textContent = '98%';
+
+  // Auto-return to monitoring
+  setTimeout(() => {
+    robotRoot.style.transform = '';
+    robotLeftArm.style.transform = '';
+    robotRightArm.style.transform = '';
+    triggerState('healthy');
+  }, 2400);
+}
+
+function getPartElement(partName) {
+  switch (partName) {
+    case 'head': return robotHead;
+    case 'chest': return robotChest;
+    case 'spine': return robotSpine;
+    case 'legs': return robotLegs;
+    case 'left_arm': return robotLeftArm;
+    case 'right_arm': return robotRightArm;
+    case 'power_core': return robotCore;
+    default: return null;
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  HUD UPDATE
+// ══════════════════════════════════════════════════════════
+function updateHealthBar() {
+  const pct = Math.max(0, Math.min(100, healthScore));
+  healthBar.style.width = pct + '%';
+  healthPct.textContent = pct + '%';
+
+  if (pct >= 70) healthBar.style.background = 'var(--healthy)';
+  else if (pct >= 40) healthBar.style.background = 'var(--warning)';
+  else healthBar.style.background = 'var(--fault-red)';
+}
+
+function updateHUD() {
+  hudFaults.textContent = totalFaults;
+  hudRepairs.textContent = totalRepairs;
+  hudFailed.textContent = totalFailed;
+  hudEpoch.textContent = String(epochNum).padStart(3, '0');
+}
+
+function addTimelineEntry(epoch, action, success) {
+  const entry = document.createElement('div');
+  entry.className = 'timeline-entry';
+  entry.innerHTML = `
+    <span>► EPOCH ${String(epoch).padStart(3,'0')}: ${action}</span>
+    <span class="${success ? 'check' : 'fail'}">${success ? '✓' : '✗'}</span>
+  `;
+  timeline.insertBefore(entry, timeline.firstChild);
+}
+
+// ══════════════════════════════════════════════════════════
+//  MAIN TRIGGER FUNCTION
+// ══════════════════════════════════════════════════════════
+function triggerState(stateOrFault) {
+  clearInterval(repairTimer);
+
+  if (['healthy','monitoring','idle'].includes(stateOrFault)) {
+    currentState = 'monitoring';
+    currentFault = null;
+    faultParts = [];
+    healthScore = 87;
+    applyState('monitoring', null);
+  }
+  else if (FAULT_BODY_MAP[stateOrFault]) {
+    currentState = FAULT_BODY_MAP[stateOrFault].severity === 'critical' ? 'critical' : 'fault';
+    currentFault = stateOrFault;
+    faultParts = FAULT_BODY_MAP[stateOrFault].parts;
+    totalFaults++;
+    epochNum++;
+    applyState(currentState, stateOrFault);
+  }
+  else if (stateOrFault === 'healing') {
+    if (!currentFault) {
+      currentFault = 'vanishing_gradient';
+      faultParts = FAULT_BODY_MAP.vanishing_gradient.parts;
+    }
+    currentState = 'healing';
+    applyState('healing', currentFault);
+  }
+  else if (stateOrFault === 'healed') {
+    totalRepairs++;
+    epochNum++;
+    const ft = currentFault || 'vanishing_gradient';
+    const desc = FAULT_DESCRIPTIONS[ft];
+    addTimelineEntry(epochNum, desc ? desc.action : 'FIXED', true);
+    currentState = 'healed';
+    currentFault = null;
+    faultParts = [];
+    applyState('healed', null);
+  }
+
+  // Highlight active button
+  document.querySelectorAll('.demo-btn').forEach(b => b.classList.remove('active'));
+  event && event.target && event.target.classList.add('active');
+}
+
+// ══════════════════════════════════════════════════════════
+//  ACCEPT / REJECT BUTTONS
+// ══════════════════════════════════════════════════════════
+function acceptRepair() {
+  if (currentState === 'healing') {
+    triggerState('healed');
+  } else if (currentState === 'fault' || currentState === 'critical') {
+    triggerState('healing');
+    setTimeout(() => triggerState('healed'), 3200);
+  }
+}
+
+function rejectRepair() {
+  if (currentState === 'healing' || currentState === 'fault' || currentState === 'critical') {
+    totalFailed++;
+    const ft = currentFault || 'unknown';
+    addTimelineEntry(epochNum, 'REJECTED', false);
+    healthScore = Math.max(10, healthScore - 15);
+    updateHealthBar();
+    updateHUD();
+    actionText.textContent = '✗ PATCH REJECTED — MANUAL INTERVENTION NEEDED';
+    oracleText.textContent = 'Repair rejected by operator. Fault persists. Waiting for alternative approach.';
+  }
+}
+
+// ══════════════════════════════════════════════════════════
+//  PIXEL-ART CHARTS
+// ══════════════════════════════════════════════════════════
+
+// Loss Chart
+function drawLossChart() {
+  const canvas = document.getElementById('lossChart');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const w = canvas.width, h = canvas.height;
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+
+  // Grid lines
+  ctx.strokeStyle = 'rgba(56,189,248,0.1)';
+  ctx.lineWidth = 1;
+  for (let y = 0; y < h; y += 20) {
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(w,y); ctx.stroke();
+  }
+
+  // Generate smooth loss curve
+  const points = [];
+  let loss = 2.5;
+  for (let i = 0; i < 50; i++) {
+    loss -= (0.03 + Math.random() * 0.04) * (loss > 0.3 ? 1 : 0.2);
+    loss += (Math.random() - 0.5) * 0.08;
+    loss = Math.max(0.1, loss);
+    points.push(loss);
+  }
+
+  // Draw stepped (pixel-art) line
+  ctx.strokeStyle = '#22c55e';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < points.length; i++) {
+    const x = (i / points.length) * w;
+    const y = h - ((points[i] - 0.1) / 2.5) * h;
+    const sy = Math.round(y / 4) * 4; // Snap to 4px grid
+    if (i === 0) ctx.moveTo(x, sy);
+    else {
+      const px = ((i-1) / points.length) * w;
+      ctx.lineTo(x, Math.round(ctx.getLineCap ? sy : sy));
+      // Stepped
+      ctx.lineTo(x, sy);
+    }
+  }
+  ctx.stroke();
+
+  // Axis labels
+  ctx.fillStyle = '#94a3b8';
+  ctx.font = '7px "Press Start 2P"';
+  ctx.fillText('0', 2, h - 2);
+  ctx.fillText(String(epochNum), w - 30, h - 2);
+}
+
+// Chest mini loss
+function drawChestLoss() {
+  const canvas = document.getElementById('chestLossCanvas');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const w = canvas.width, h = canvas.height;
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#22c55e';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  let loss = 2.0;
+  for (let i = 0; i < 20; i++) {
+    loss -= 0.06 + Math.random() * 0.03;
+    loss = Math.max(0.2, loss);
+    const x = (i / 20) * w;
+    const y = h - ((loss / 2.5) * h);
+    const sy = Math.round(y / 2) * 2;
+    if (i === 0) ctx.moveTo(x, sy);
+    else ctx.lineTo(x, sy);
+  }
+  ctx.stroke();
+}
+
+// Gradient Bars
+function drawGradientBars() {
+  const container = document.getElementById('gradientBars');
+  container.innerHTML = '';
+  const layerNames = ['L1','L2','L3','L4','L5','L6','L7','L8'];
+  const norms = [0.8, 0.6, 0.45, 0.3, 0.25, 0.15, 0.12, 0.08];
+
+  layerNames.forEach((name, i) => {
+    const bar = document.createElement('div');
+    bar.className = 'grad-bar';
+    const norm = norms[i];
+    const heightPct = Math.min(100, (norm / 1.0) * 100);
+    bar.style.height = heightPct + '%';
+
+    if (norm < 0.1) bar.style.background = '#94a3b8';
+    else if (norm <= 1) bar.style.background = '#22c55e';
+    else if (norm <= 10) bar.style.background = '#f97316';
+    else bar.style.background = '#ef4444';
+
+    const label = document.createElement('div');
+    label.className = 'grad-bar-label';
+    label.textContent = name;
+    bar.appendChild(label);
+    container.appendChild(bar);
+  });
+}
+
+// LR Chart
+function drawLRChart() {
+  const canvas = document.getElementById('lrChart');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const w = canvas.width, h = canvas.height;
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#a855f7';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  for (let i = 0; i < 50; i++) {
+    const x = (i / 50) * w;
+    const lr = 0.001 * Math.pow(0.95, i) + 0.0001;
+    const y = h - (lr / 0.0012) * h;
+    const sy = Math.round(y / 4) * 4;
+    if (i === 0) ctx.moveTo(x, sy);
+    else ctx.lineTo(x, sy);
+  }
+  ctx.stroke();
+}
+
+// Accuracy Chart
+function drawAccChart() {
+  const canvas = document.getElementById('accChart');
+  const ctx = canvas.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const w = canvas.width, h = canvas.height;
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = '#38bdf8';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  let acc = 0.2;
+  for (let i = 0; i < 50; i++) {
+    acc += (0.9 - acc) * 0.08 + (Math.random() - 0.5) * 0.03;
+    acc = Math.min(0.95, acc);
+    const x = (i / 50) * w;
+    const y = h - acc * h;
+    const sy = Math.round(y / 4) * 4;
+    if (i === 0) ctx.moveTo(x, sy);
+    else ctx.lineTo(x, sy);
+  }
+  ctx.stroke();
+}
+
+// ══════════════════════════════════════════════════════════
+//  EYE SCANNER ANIMATION
+// ══════════════════════════════════════════════════════════
+let eyeDir = 1;
+let eyePos = 0;
+function animateEyes() {
+  if (currentState === 'monitoring' || currentState === 'idle') {
+    eyePos += eyeDir * 0.5;
+    if (eyePos > 3 || eyePos < -3) eyeDir *= -1;
+    const px = Math.round(eyePos);
+    eyeLeft.style.transform = `translateX(${px}px)`;
+    eyeRight.style.transform = `translateX(${px}px)`;
+  }
+  requestAnimationFrame(animateEyes);
+}
+
+// ══════════════════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════════════════
+function init() {
+  drawLossChart();
+  drawChestLoss();
+  drawGradientBars();
+  drawLRChart();
+  drawAccChart();
+  applyState('monitoring', null);
+  animateEyes();
+
+  // Pre-fill some timeline entries
+  addTimelineEntry(12, 'GRAD FIXED', true);
+  addTimelineEntry(31, 'LR ADJUSTED', true);
+  addTimelineEntry(38, 'DROP ADDED', true);
+}
+
+init();
+</script>
+
+</body>
+</html>

@@ -1,0 +1,51 @@
+/* ══════════════════════════════════════════════════════
+   Neural Net Robot — Component Styles
+   ══════════════════════════════════════════════════════ */
+
+.robot-container {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 256px;
+  height: 384px;
+  margin: 0 auto;
+}
+
+.robot-root {
+  width: 256px;
+  height: 384px;
+  image-rendering: pixelated;
+  transition: none;
+}
+
+/* ── Body part base ─────────────────────────────────── */
+.robot-part {
+  transition: none;
+}
+
+/* ── Healing overlay glow ───────────────────────────── */
+.part-healing {
+  animation: healingPulse 1.2s steps(4) infinite;
+  filter: brightness(1.3) sepia(0.3);
+}
+
+/* ── Eye X for divergence ───────────────────────────── */
+.eyes-x rect {
+  fill: #ef4444 !important;
+}
+
+/* ── Warning badge float ────────────────────────────── */
+.warning-badge {
+  animation: robotBounce 0.8s steps(1) infinite;
+}
+
+/* ── Dead arm styling ───────────────────────────────── */
+.anim-arm-drop rect {
+  fill: #64748b !important;
+}
+
+/* ── Spine vanishing ────────────────────────────────── */
+.anim-spine-flicker rect {
+  fill: #475569 !important;
+}

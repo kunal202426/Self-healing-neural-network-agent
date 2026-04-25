@@ -1,0 +1,57 @@
+/* ══════════════════════════════════════════════════════
+   SHNN Design System — CSS Custom Properties
+   ══════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Color Palette ─────────────────────────────── */
+  --bg-deep:        #0f172a;
+  --bg-panel:       #1e293b;
+  --border-cyan:    #38bdf8;
+  --healthy-green:  #22c55e;
+  --warning-orange: #f97316;
+  --fault-red:      #ef4444;
+  --healing-orange: #f97316;
+  --healed-green:   #22c55e;
+  --llm-purple:     #a855f7;
+  --text-primary:   #f1f5f9;
+  --text-dim:       #94a3b8;
+  --spark-yellow:   #fbbf24;
+  --cyan-glow:      #bae6fd;
+  --dead-grey:      #64748b;
+  --crack-black:    #000000;
+
+  /* ── Robot Sub-palettes ────────────────────────── */
+  --robot-head:     #38bdf8;
+  --robot-head-shadow: #1e40af;
+  --robot-chest:    #1e293b;
+  --robot-core:     #38bdf8;
+  --robot-core-glow:#bae6fd;
+  --robot-arm:      #38bdf8;
+  --robot-arm-joint:#1e40af;
+  --robot-spine:    #7dd3fc;
+  --robot-spine-dim:#475569;
+  --robot-legs:     #2563eb;
+  --robot-legs-shadow:#1e3a8a;
+  --robot-outline:  #0f172a;
+
+  /* ── Dynamic Runtime Properties ────────────────── */
+  --health-pct: 87;
+  --repair-progress: 0;
+  --data-flow-speed: 1.8s;
+  --gradient-norm: 0.45;
+  --lr-value: 0.001;
+  --loss-delta: -0.003;
+  --beam-dur: 3s;
+
+  /* ── Typography ────────────────────────────────── */
+  --font-pixel: 'Press Start 2P', monospace;
+  --font-sm: 8px;
+  --font-md: 10px;
+  --font-lg: 12px;
+  --font-xl: 14px;
+
+  /* ── Layout ────────────────────────────────────── */
+  --panel-gap: 4px;
+  --panel-padding: 12px;
+  --border-width: 2px;
+}

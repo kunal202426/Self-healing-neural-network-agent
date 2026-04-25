@@ -1,0 +1,138 @@
+/* ══════════════════════════════════════════════════════
+   SHNN Global Styles
+   ══════════════════════════════════════════════════════ */
+@import './variables.css';
+@import './animations.css';
+
+*, *::before, *::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-pixel);
+  font-size: var(--font-md);
+  image-rendering: pixelated;
+}
+
+/* ── CRT Scanline Overlay ─────────────────────────── */
+#root::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  background: repeating-linear-gradient(
+    transparent 0px,
+    transparent 2px,
+    rgba(0,0,0,0.08) 2px,
+    rgba(0,0,0,0.08) 4px
+  );
+}
+
+/* ── Pixel Grid Background ────────────────────────── */
+#root::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgba(56,189,248,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(56,189,248,0.03) 1px, transparent 1px);
+  background-size: 8px 8px;
+}
+
+/* ── Panel Base Style ─────────────────────────────── */
+.pixel-panel {
+  background: var(--bg-panel);
+  border: var(--border-width) solid var(--border-cyan);
+  padding: var(--panel-padding);
+  position: relative;
+  image-rendering: pixelated;
+}
+
+/* Pixel-inset corners */
+.pixel-panel::before {
+  content: '';
+  position: absolute;
+  top: -2px; left: -2px;
+  width: 4px; height: 4px;
+  background: var(--bg-deep);
+}
+.pixel-panel::after {
+  content: '';
+  position: absolute;
+  top: -2px; right: -2px;
+  width: 4px; height: 4px;
+  background: var(--bg-deep);
+}
+
+/* ── Pixel Button ─────────────────────────────────── */
+.pixel-btn {
+  font-family: var(--font-pixel);
+  font-size: var(--font-sm);
+  border: 2px solid;
+  padding: 8px 16px;
+  cursor: pointer;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  transition: none;
+  image-rendering: pixelated;
+}
+.pixel-btn:hover {
+  filter: brightness(1.3);
+}
+.pixel-btn:active {
+  transform: translate(1px, 1px);
+}
+
+.pixel-btn-accept {
+  border-color: var(--healthy-green);
+  color: var(--healthy-green);
+}
+.pixel-btn-reject {
+  border-color: var(--fault-red);
+  color: var(--fault-red);
+}
+.pixel-btn-primary {
+  border-color: var(--border-cyan);
+  color: var(--border-cyan);
+}
+
+/* ── Pixel Badge ──────────────────────────────────── */
+.pixel-badge {
+  display: inline-block;
+  padding: 2px 6px;
+  font-family: var(--font-pixel);
+  font-size: 7px;
+  border: 1px solid;
+  text-transform: uppercase;
+}
+
+/* ── Health Bar ───────────────────────────────────── */
+.health-bar-track {
+  width: 100%;
+  height: 16px;
+  background: #1a1a2e;
+  border: 2px solid var(--text-dim);
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+}
+.health-bar-segment {
+  flex: 1;
+  height: 100%;
+  transition: background-color 0.3s steps(1);
+}
+
+/* ── Scrollbar ────────────────────────────────────── */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-deep); }
+::-webkit-scrollbar-thumb { background: var(--border-cyan); border: 1px solid var(--bg-deep); }
