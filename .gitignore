@@ -26,3 +26,4 @@ node_modules/
 *.tmp
 *.cache
 *.vscode/
+.openclaude-profile.json
