@@ -1,0 +1,6 @@
+{
+  "openclaude": {
+    "apiKey": "your-api-key-here",
+    "otherSettings": "..."
+  }
+}
