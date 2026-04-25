@@ -294,5 +294,5 @@ This project is open source. See [LICENSE](LICENSE) for details.
 ---
 
 <div align="center">
-  Built with ❤️ · PyTorch + FastAPI + React + Claude AI
+  Built by Kunal Mathur · PyTorch + FastAPI + React
 </div>
