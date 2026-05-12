@@ -1,298 +1,180 @@
-# 🧠 SHNN — Self-Healing Neural Network Agent
+# Self-Healing Neural Network Agent
 
-A full-stack AI system that **monitors neural network training in real-time**, automatically detects training faults (vanishing gradients, overfitting, divergence, etc.), and uses an **LLM-powered healing engine** (Claude API) to diagnose and apply repair patches — all visualized through an animated robot dashboard.
+A full-stack ML monitoring system that watches neural network training, detects failure patterns and applies recovery strategies through an automated healing loop.
 
----
-
-<img width="1918" height="966" alt="Screenshot 2026-04-25 182918" src="https://github.com/user-attachments/assets/be1f23cb-fd3b-4cd3-9380-731622791910" />
-
-
-## ✨ Features
-
-- 🔍 **Real-time Fault Detection** — monitors gradient norms, loss curves, activation sparsity, and validation gaps every epoch
-- 🤖 **LLM Healing Engine** — uses Claude (Anthropic) to diagnose faults and select the best repair strategy; gracefully falls back to rule-based logic without an API key
-- 🩹 **Auto or Manual Repair** — configurable auto-apply mode or human-in-the-loop approval/rejection of patches
-- 📡 **WebSocket-driven Dashboard** — live metrics streaming from backend to a React frontend over WebSocket
-- 🦾 **Animated Robot Visualizer** — a robot avatar maps faults to body parts (spine = vanishing gradient, power core = LR issue, etc.) with state animations
-- 📊 **Training Control Panel** — start, stop, pause, resume training; inject faults manually for testing
-- 🗂️ **Repair History** — full log of every diagnosed fault and applied patch with before/after metrics
+The project is built around a simple idea: model training should not only report metrics, it should also react when training starts to fail.
 
 ---
 
-## 🏗️ Architecture
+## Overview
 
-```
-┌─────────────────────────────────────────────────┐
-│                  React Frontend                  │
-│  (Vite + React 18, WebSocket client, Charts)     │
-└──────────────────┬──────────────────────────────┘
-                   │  WebSocket (/ws)  +  REST API
-┌──────────────────▼──────────────────────────────┐
-│            FastAPI Backend (server.py)           │
-│                                                  │
-│  ┌─────────────┐  ┌──────────────┐  ┌─────────┐ │
-│  │  Training   │  │    Fault     │  │ Healing │ │
-│  │   Engine    │→ │  Detection   │→ │ Engine  │ │
-│  │ (PyTorch)   │  │  (detector)  │  │ (Claude)│ │
-│  └─────────────┘  └──────────────┘  └─────────┘ │
-│                                                  │
-│  ┌──────────────────────────────────────────┐    │
-│  │     WebSocket Connection Manager        │    │
-│  └──────────────────────────────────────────┘    │
-└─────────────────────────────────────────────────┘
-```
+This system monitors a training loop in real time and looks for signals such as gradient instability, divergence, overfitting and dead activations.
 
-**State machine:** `IDLE → MONITORING → FAULT/CRITICAL → HEALING → HEALED → MONITORING`
+When a fault is detected, the backend diagnoses the issue and proposes a repair strategy. Depending on configuration, the system can either apply the repair automatically or wait for manual approval.
+
+The frontend visualizes the training state through dashboards, live metrics and a robot-based health representation.
 
 ---
 
-## 📁 Project Structure
+## Core Architecture
 
-```
-Self-healing-neural-network-agent/
-├── backend/
-│   ├── server.py              # FastAPI app — REST + WebSocket orchestration
-│   ├── config.py              # Env-based configuration with defaults
-│   ├── fault_detection/
-│   │   ├── detector.py        # Fault detection logic (thresholds + heuristics)
-│   │   ├── health_score.py    # Composite health score (0–100)
-│   │   └── types.py           # Enums: FaultType, Severity, RobotState, BodyPart
-│   ├── healing/
-│   │   ├── llm_engine.py      # Claude API diagnosis + rule-based fallback
-│   │   ├── patches.py         # Patch templates per fault type
-│   │   └── validator.py       # Post-repair validation (metrics before/after)
-│   ├── training/
-│   │   ├── engine.py          # PyTorch training loop with pause/resume/stop
-│   │   ├── models.py          # Model registry (ResNet18, etc.)
-│   │   └── datasets.py        # Dataset loaders (CIFAR-10, etc.)
-│   └── websocket/
-│       ├── manager.py         # WebSocket connection manager (broadcast/personal)
-│       └── events.py          # EventType enum for WS message types
-├── frontend/
-│   ├── src/
-│   │   ├── App.jsx            # Root component + WebSocket connection
-│   │   ├── components/        # Dashboard panels, robot visualizer, charts
-│   │   ├── hooks/             # Custom React hooks (useWebSocket, etc.)
-│   │   ├── state/             # App state management
-│   │   └── styles/            # CSS styles
-│   ├── index.html
-│   ├── vite.config.js
-│   └── package.json
-├── bedrock-proxy/             # Optional AWS Bedrock proxy adapter
-├── scripts/                   # Utility/setup scripts
-├── run.py                     # Unified launcher (backend + optional frontend)
-├── requirements.txt           # Python dependencies
-├── .env.example               # Environment variable template
-└── shnn_dashboard.html        # Standalone static dashboard (no build needed)
+### Training Engine
+Responsible for:
+- running the PyTorch training loop
+- tracking loss, accuracy and gradients
+- exposing pause, resume and stop controls
+- streaming metrics after each epoch
+
+### Fault Detection Layer
+Analyzes training metrics to detect:
+- vanishing gradients
+- exploding gradients
+- overfitting
+- divergence
+- dead neurons
+- learning-rate instability
+
+### Healing Engine
+Maps detected faults to repair strategies.
+
+Examples:
+- gradient clipping for exploding gradients
+- regularization for overfitting
+- learning-rate reduction for divergence
+- activation replacement for dead neurons
+
+The system supports LLM-assisted diagnosis, but also includes rule-based fallback logic so it can run without an API key.
+
+### WebSocket Layer
+Streams training updates, fault events and repair status to the frontend in real time.
+
+### Dashboard
+Provides:
+- live training metrics
+- robot health state
+- fault timeline
+- repair history
+- manual fault injection controls
+
+---
+
+## State Flow
+
+```text
+IDLE
+  -> MONITORING
+  -> FAULT_DETECTED
+  -> DIAGNOSING
+  -> HEALING
+  -> VALIDATING
+  -> MONITORING
 ```
 
----
-
-## 🔧 Detected Fault Types
-
-| Fault | Trigger Condition | Robot Part | Severity |
-|-------|------------------|------------|----------|
-| **Vanishing Gradient** | `gradient_norm < 0.01` | Spine + Legs | Warning |
-| **Exploding Gradient** | `gradient_norm > 10.0` | Spine + Arms | Critical |
-| **Overfitting** | `val_train_gap > 0.2` or stagnation | Head + Legs | Warning |
-| **Divergence** | `loss_delta > 0.05` rising | Chest + Head | Critical |
-| **Dead Neurons** | `activation_sparsity > 0.5` | Left Arm | Warning |
-| **LR Issue** | `lr_stability > 0.7` | Power Core | Warning |
+This flow makes the system behave like a closed-loop controller for model training.
 
 ---
 
-## 🩹 Healing Patches
+## Faults and Recovery Strategies
 
-Each fault type has pre-defined patch templates applied by the healing engine:
-
-- **Vanishing Gradient** → Switch to residual connections / batch norm injection
-- **Exploding Gradient** → Gradient clipping (aggressive threshold)
-- **Overfitting** → Dropout + weight decay regularization
-- **Divergence** → Emergency learning rate cut + optimizer reset
-- **Dead Neurons** → Swap ReLU → LeakyReLU activation
-- **LR Issue** → Apply cosine annealing / stable LR schedule
-
-With `ANTHROPIC_API_KEY` set, Claude analyzes the last 10 epochs of metrics and picks + parameterizes the best patch. Without a key, the rule-based engine selects the default patch for each fault type.
+| Fault | Signal | Possible Repair |
+|------|--------|-----------------|
+| Vanishing Gradient | very low gradient norm | residual connections / normalization |
+| Exploding Gradient | unstable high gradients | gradient clipping |
+| Overfitting | train-val gap increases | dropout / weight decay |
+| Divergence | loss rises sharply | learning-rate reduction |
+| Dead Neurons | high activation sparsity | activation replacement |
+| LR Instability | unstable optimization path | scheduler adjustment |
 
 ---
 
-## 🚀 Quick Start
+## Running Locally
 
-### Prerequisites
-
-- Python 3.10+
-- Node.js 18+ (for frontend dev mode)
-- PyTorch 2.0+ (CPU or CUDA)
-
-### 1. Clone & Install
-
+### Backend
 ```bash
-git clone https://github.com/kunal202426/Self-healing-neural-network-agent.git
-cd Self-healing-neural-network-agent
-
-# Install Python dependencies
 pip install -r requirements.txt
+python run.py
 ```
 
-### 2. Configure Environment
+Or:
 
 ```bash
-cp .env.example .env
+uvicorn backend.server:app --host 0.0.0.0 --port 8000 --reload
 ```
 
-Edit `.env`:
+### Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+The standalone dashboard can also be opened directly from `shnn_dashboard.html`.
+
+---
+
+## Configuration
+
+Create a `.env` file from `.env.example`.
+
+Important settings:
 
 ```env
-# Optional — enables LLM-powered healing (Claude API)
-ANTHROPIC_API_KEY=sk-ant-...
-
-# Server
-HOST=0.0.0.0
-PORT=8000
-
-# Training defaults
+ANTHROPIC_API_KEY=
 DEFAULT_MODEL=resnet18
 DEFAULT_DATASET=cifar10
 DEFAULT_EPOCHS=100
 DEFAULT_BATCH_SIZE=64
 DEFAULT_LR=0.001
-
-# Healing
 HEALING_AUTO_APPLY=false
-HEALING_CONFIDENCE_THRESHOLD=0.75
 ```
 
-> 💡 `ANTHROPIC_API_KEY` is **optional**. Without it, the system uses rule-based fault diagnosis automatically.
-
-### 3. Build Frontend (Optional)
-
-```bash
-cd frontend
-npm install
-npm run build
-cd ..
-```
-
-> Skip this step if using the standalone `shnn_dashboard.html` file.
-
-### 4. Run
-
-```bash
-# Unified launcher
-python run.py
-
-# Or directly with uvicorn
-uvicorn backend.server:app --host 0.0.0.0 --port 8000 --reload
-```
-
-Open **http://localhost:8000** in your browser.
-
-### Quick Start (No Build) — Standalone Dashboard
-
-Open `shnn_dashboard.html` directly in your browser. This static file connects to the backend WebSocket at `ws://localhost:8000/ws` and requires no frontend build step.
+The API key is optional. Without it, the system uses deterministic repair logic.
 
 ---
 
-## 🖥️ Dashboard Usage
+## API and Events
 
-1. **Configure Training** — select model (ResNet18), dataset (CIFAR-10), epochs, batch size, learning rate, and optimizer
-2. **Start Training** — click Start; the robot enters `MONITORING` state and live metrics stream in
-3. **Watch for Faults** — when a fault is detected, the robot animates the affected body part and a diagnosis panel appears
-4. **Accept or Reject Repair** — review the LLM diagnosis and patch preview, then Accept (applies patch and resumes) or Reject (escalates to Critical)
-5. **Inject Faults Manually** — use the fault injection panel to test any fault type without waiting for it to occur naturally
-6. **Repair History** — view all past repairs with before/after metrics comparison
+The backend exposes REST endpoints for status and repair history, while the main training loop communicates through WebSockets.
 
----
-
-## ⚙️ Configuration Reference
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `ANTHROPIC_API_KEY` | _(empty)_ | Claude API key; enables LLM healing mode |
-| `HOST` | `0.0.0.0` | Server bind host |
-| `PORT` | `8000` | Server port |
-| `DEFAULT_MODEL` | `resnet18` | Model architecture |
-| `DEFAULT_DATASET` | `cifar10` | Training dataset |
-| `DEFAULT_EPOCHS` | `100` | Training epochs |
-| `DEFAULT_BATCH_SIZE` | `64` | Batch size |
-| `DEFAULT_LR` | `0.001` | Initial learning rate |
-| `HEALING_AUTO_APPLY` | `false` | Auto-apply patches above confidence threshold |
-| `HEALING_CONFIDENCE_THRESHOLD` | `0.75` | Minimum LLM confidence to auto-apply |
+Common WebSocket events include:
+- `start_training`
+- `pause_training`
+- `resume_training`
+- `inject_fault`
+- `fault_detected`
+- `diagnosis`
+- `healing_complete`
 
 ---
 
-## 🔌 API Reference
+## Design Notes
 
-### REST Endpoints
+The project treats model training as an observable system rather than a black box.
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/status` | Current robot state, training progress, health score |
-| `GET` | `/api/repair-history` | Full log of all repair attempts |
-
-### WebSocket (`ws://localhost:8000/ws`)
-
-**Client → Server events:**
-
-| Event | Description |
-|-------|-------------|
-| `start_training` | Begin training with config payload |
-| `stop_training` | Stop and reset training |
-| `pause_training` | Pause training loop |
-| `resume_training` | Resume paused training |
-| `accept_repair` | Apply the pending patch |
-| `reject_repair` | Reject patch; escalate to Critical |
-| `inject_fault` | Inject a simulated fault for testing |
-
-**Server → Client events:**
-
-| Event | Description |
-|-------|-------------|
-| `state_change` | Robot state transition with health score |
-| `training_started` | Training began with config echo |
-| `metrics_update` | Per-epoch metrics (loss, accuracy, gradients, health) |
-| `fault_detected` | Fault type, severity, affected body parts, metrics snapshot |
-| `diagnosis` | LLM/rule-based diagnosis text, confidence, patch preview |
-| `healing_started` | Patch application started |
-| `healing_progress` | 0–100% progress during patch application |
-| `healing_complete` | Repair succeeded with before/after metrics |
-| `healing_failed` | Repair failed; reason included |
-| `training_done` | All epochs completed |
+Instead of only showing final accuracy, it tracks the internal training health and tries to recover from known instability patterns. This makes it useful for learning about model debugging, automated monitoring and adaptive ML pipelines.
 
 ---
 
-## 🧩 Tech Stack
+## Limitations
 
-**Backend**
-- [FastAPI](https://fastapi.tiangolo.com/) — async REST + WebSocket server
-- [PyTorch](https://pytorch.org/) — neural network training engine
-- [Anthropic Claude](https://www.anthropic.com/) — LLM-powered fault diagnosis
-- [Uvicorn](https://www.uvicorn.org/) — ASGI server
-- [Pydantic](https://docs.pydantic.dev/) — data validation
-
-**Frontend**
-- [React 18](https://react.dev/) — UI framework
-- [Vite 5](https://vitejs.dev/) — build tool and dev server
-- Native WebSocket API — real-time communication
+- repair strategies are heuristic-driven
+- validation is based on short-term metric changes
+- not a replacement for full ML experimentation workflows
+- large models may require more robust monitoring and resource handling
 
 ---
 
-## 🤝 Contributing
+## Future Improvements
 
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/your-feature`)
-3. Commit your changes (`git commit -m 'feat: add your feature'`)
-4. Push to the branch (`git push origin feature/your-feature`)
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is open source. See [LICENSE](LICENSE) for details.
+- stronger validation after repair
+- experiment tracking integration
+- better model registry support
+- richer fault simulation
+- long-term performance comparison before and after healing
+- multi-run analysis dashboard
 
 ---
 
-<div align="center">
-  Built by Kunal Mathur · PyTorch + FastAPI + React
-</div>
+## License
+
+MIT © Kunal Mathur
