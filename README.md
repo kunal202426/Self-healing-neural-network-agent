@@ -4,6 +4,8 @@ A full-stack ML monitoring system that watches neural network training, detects 
 
 The project is built around a simple idea: model training should not only report metrics, it should also react when training starts to fail.
 
+<img width="1918" height="966" alt="Screenshot 2026-04-25 182918" src="https://github.com/user-attachments/assets/dbe9c876-671f-4cf7-ba45-e53b934c9438" />
+
 ---
 
 ## Overview
